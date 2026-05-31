@@ -5,10 +5,17 @@ import fs from 'fs-extra';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import chalk from 'chalk';
-import { execSync } from 'child_process';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+async function resolveWebDir(targetDir) {
+  const webDir = path.join(targetDir, 'web');
+  if (await fs.pathExists(path.join(webDir, 'package.json'))) {
+    return webDir;
+  }
+  return targetDir;
+}
 
 async function updateFramework() {
   const questions = [
@@ -41,22 +48,20 @@ async function updateFramework() {
   const answers = await inquirer.prompt(questions);
   const templateDir = path.join(__dirname, '..', 'template');
   const targetDir = path.resolve(answers.projectPath);
+  const webDir = await resolveWebDir(targetDir);
 
   try {
-    // Check if project exists
     if (!await fs.pathExists(targetDir)) {
       console.error(chalk.red(`Error: Project directory ${targetDir} does not exist.`));
       process.exit(1);
     }
 
-    // Check if this is a valid Next.js project
-    const packageJsonPath = path.join(targetDir, 'package.json');
+    const packageJsonPath = path.join(webDir, 'package.json');
     if (!await fs.pathExists(packageJsonPath)) {
-      console.error(chalk.red(`Error: No package.json found in ${targetDir}. Is this a valid Next.js project?`));
+      console.error(chalk.red(`Error: No web/package.json found in ${targetDir}. Is this a valid project?`));
       process.exit(1);
     }
 
-    // Create backup
     if (answers.backupFirst) {
       const backupDir = `${targetDir}-backup-${Date.now()}`;
       await fs.copy(targetDir, backupDir);
@@ -64,55 +69,49 @@ async function updateFramework() {
     }
 
     console.log(chalk.blue('Starting framework update...'));
+    const templateWebDir = path.join(templateDir, 'web');
 
-    // Update Sui Query System
     if (answers.updateComponents.includes('suiQuery')) {
-      const suiQuerySource = path.join(templateDir, 'utils', 'sui-query');
-      const suiQueryTarget = path.join(targetDir, 'utils', 'sui-query');
-      
-      await fs.ensureDir(path.join(targetDir, 'utils'));
+      const suiQuerySource = path.join(templateWebDir, 'utils', 'sui-query');
+      const suiQueryTarget = path.join(webDir, 'utils', 'sui-query');
+
+      await fs.ensureDir(path.join(webDir, 'utils'));
       if (await fs.pathExists(suiQueryTarget)) {
         await fs.remove(suiQueryTarget);
       }
       await fs.copy(suiQuerySource, suiQueryTarget);
-      
-      // Copy decoder registry file
-      const registerSource = path.join(templateDir, 'utils', 'registerDecoders.ts');
-      const registerTarget = path.join(targetDir, 'utils', 'registerDecoders.ts');
+
+      const registerSource = path.join(templateWebDir, 'utils', 'registerDecoders.ts');
+      const registerTarget = path.join(webDir, 'utils', 'registerDecoders.ts');
       await fs.copy(registerSource, registerTarget);
-      
+
       console.log(chalk.green('✅ Updated Sui Query System'));
     }
 
-    // Update Transaction Hooks
     if (answers.updateComponents.includes('txHooks')) {
-      const hooksSource = path.join(templateDir, 'hooks');
-      const hooksTarget = path.join(targetDir, 'hooks');
-      
+      const hooksSource = path.join(templateWebDir, 'hooks');
+      const hooksTarget = path.join(webDir, 'hooks');
+
       await fs.ensureDir(hooksTarget);
       await fs.copy(hooksSource, hooksTarget);
       console.log(chalk.green('✅ Updated Transaction Hooks'));
     }
 
-    // Update Asset Management
     if (answers.updateComponents.includes('assets')) {
-      const assetsSource = path.join(templateDir, 'utils', 'assetsHelpers.ts');
-      const assetsTarget = path.join(targetDir, 'utils', 'assetsHelpers.ts');
-      await fs.ensureDir(path.join(targetDir, 'utils'));
+      const assetsSource = path.join(templateWebDir, 'utils', 'assetsHelpers.ts');
+      const assetsTarget = path.join(webDir, 'utils', 'assetsHelpers.ts');
+      await fs.ensureDir(path.join(webDir, 'utils'));
       await fs.copy(assetsSource, assetsTarget);
       console.log(chalk.green('✅ Updated Asset Management'));
     }
 
-    // Update Dependencies
     if (answers.updateComponents.includes('dependencies')) {
-      const templatePackageJson = await fs.readJson(path.join(templateDir, 'package.json'));
-      const targetPackageJsonPath = path.join(targetDir, 'package.json');
-      const targetPackageJson = await fs.readJson(targetPackageJsonPath);
+      const templatePackageJson = await fs.readJson(path.join(templateWebDir, 'package.json'));
+      const targetPackageJson = await fs.readJson(packageJsonPath);
 
-      // Update core packages
       const corePackages = [
         '@mysten/dapp-kit',
-        '@mysten/enoki', 
+        '@mysten/enoki',
         '@mysten/sui',
         '@tanstack/react-query',
         'next',
@@ -126,24 +125,23 @@ async function updateFramework() {
         }
       });
 
-      await fs.writeJson(targetPackageJsonPath, targetPackageJson, { spaces: 2 });
+      await fs.writeJson(packageJsonPath, targetPackageJson, { spaces: 2 });
       console.log(chalk.green('✅ Updated Dependencies'));
     }
 
-    // Update utils/index.ts
-    const utilsIndexSource = path.join(templateDir, 'utils', 'index.ts');
-    const utilsIndexTarget = path.join(targetDir, 'utils', 'index.ts');
-    
+    const utilsIndexSource = path.join(templateWebDir, 'utils', 'index.ts');
+    const utilsIndexTarget = path.join(webDir, 'utils', 'index.ts');
+
     if (await fs.pathExists(utilsIndexSource)) {
-      await fs.ensureDir(path.join(targetDir, 'utils'));
+      await fs.ensureDir(path.join(webDir, 'utils'));
       await fs.copy(utilsIndexSource, utilsIndexTarget);
       console.log(chalk.green('✅ Updated utils exports'));
     }
 
     console.log(chalk.green('\n🎉 Framework update completed!'));
-    
+
     console.log(chalk.yellow('\n📋 Next steps:'));
-    console.log(chalk.cyan('1. Run npm install or bun install to install new dependencies'));
+    console.log(chalk.cyan('1. Run npm install --prefix web to install new dependencies'));
     console.log(chalk.cyan('2. Check and update your import statements'));
     console.log(chalk.cyan('3. Add decoder initialization in providers.tsx'));
     console.log(chalk.cyan('4. Test that all functionality works correctly'));
@@ -157,4 +155,4 @@ async function updateFramework() {
   }
 }
 
-updateFramework(); 
+updateFramework();

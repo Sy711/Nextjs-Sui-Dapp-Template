@@ -1,8 +1,7 @@
-# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
-
 # dependencies
-/node_modules
-/.pnp
+node_modules/
+web/node_modules/
+.pnp
 .pnp.*
 .yarn/*
 !.yarn/patches
@@ -12,14 +11,19 @@
 bun.lock
 
 # testing
-/coverage
+coverage/
 
 # next.js
-/.next/
-/out/
+web/.next/
+web/out/
 
 # production
-/build
+build/
+web/build/
+
+# move
+contracts/**/build/
+contracts/**/Move.lock
 
 # misc
 .DS_Store
@@ -30,12 +34,16 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
-# env files (can opt-in for commiting if needed)
+# env files
 .env*
+!web/env.example
 
 # vercel
 .vercel
 
 # typescript
 *.tsbuildinfo
-next-env.d.ts
+web/next-env.d.ts
+
+# sui
+.sui/

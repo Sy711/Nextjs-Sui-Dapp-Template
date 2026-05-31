@@ -21,8 +21,8 @@ async function generateProject() {
     {
       type: 'list',
       name: 'network',
-      message: 'Which Sui network do you want to use? (defult testnet)',
-      choices: ['devnet','testnet', 'mainnet'],
+      message: 'Which Sui network do you want to use? (default testnet)',
+      choices: ['devnet', 'testnet', 'mainnet'],
       default: 'testnet'
     }
   ];
@@ -33,47 +33,49 @@ async function generateProject() {
   const targetDir = path.join(process.cwd(), answers.projectName);
 
   try {
-    // Check if directory already exists
     if (await fs.pathExists(targetDir)) {
       console.error(chalk.red(`Error: Directory ${answers.projectName} already exists.`));
       process.exit(1);
     }
 
-    // Copy template to target directory
     await fs.copy(templateDir, targetDir);
     console.log(chalk.green(`Created project directory: ${targetDir}`));
 
-    // Update package.json
-    const packageJsonPath = path.join(targetDir, 'package.json');
-    const packageJson = await fs.readJson(packageJsonPath);
-    packageJson.name = answers.projectName;
-    await fs.writeJson(packageJsonPath, packageJson, { spaces: 2 });
+    const rootPackageJsonPath = path.join(targetDir, 'package.json');
+    const rootPackageJson = await fs.readJson(rootPackageJsonPath);
+    rootPackageJson.name = answers.projectName;
+    await fs.writeJson(rootPackageJsonPath, rootPackageJson, { spaces: 2 });
+
+    const webPackageJsonPath = path.join(targetDir, 'web', 'package.json');
+    const webPackageJson = await fs.readJson(webPackageJsonPath);
+    webPackageJson.name = `${answers.projectName}-web`;
+    await fs.writeJson(webPackageJsonPath, webPackageJson, { spaces: 2 });
     console.log(chalk.green('Updated package.json'));
 
-    // Create .env file
-    const envPath = path.join(targetDir, '.env');
-    await fs.writeFile(envPath, `NEXT_PUBLIC_NETWORK=${answers.network}\n`);
-    console.log(chalk.green('Created .env file'));
+    const envExamplePath = path.join(targetDir, 'web', 'env.example');
+    const envPath = path.join(targetDir, 'web', '.env');
+    let envContent = await fs.readFile(envExamplePath, 'utf8');
+    envContent = envContent.replace(/^NEXT_PUBLIC_NETWORK=.*$/m, `NEXT_PUBLIC_NETWORK=${answers.network}`);
+    await fs.writeFile(envPath, envContent);
+    console.log(chalk.green('Created web/.env file'));
 
-    // Update README.md
     const readmePath = path.join(targetDir, 'README.md');
     let readmeContent = await fs.readFile(readmePath, 'utf8');
-    readmeContent = readmeContent.replace(/{{PROJECT_NAME}}/g, answers.projectName);
+    readmeContent = readmeContent.replace(/\{\{PROJECT_NAME\}\}/g, answers.projectName);
     await fs.writeFile(readmePath, readmeContent);
-    console.log(chalk.green('Updated README.md'));
 
-    // Git init
     try {
       execSync('git init', { cwd: targetDir, stdio: 'ignore' });
       console.log(chalk.green('Initialized a new Git repository'));
-    } catch (gitError) {
+    } catch {
       console.warn(chalk.yellow('⚠️ Git init failed. You can initialize it manually.'));
     }
 
     console.log(chalk.green(`\nProject ${answers.projectName} has been created successfully!`));
     console.log(chalk.yellow('\nTo get started, run the following commands:'));
     console.log(chalk.cyan(`\ncd ${answers.projectName}`));
-    console.log(chalk.cyan('npm install'));
+    console.log(chalk.cyan('npm install --prefix web'));
+    console.log(chalk.cyan('npm run contract:build   # optional: build Move contracts'));
     console.log(chalk.cyan('npm run dev'));
 
   } catch (err) {

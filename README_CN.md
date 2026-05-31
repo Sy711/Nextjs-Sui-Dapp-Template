@@ -37,18 +37,26 @@ npx create-nextjs-sui-dapp-template
 ```bash
 cd your-project-name
 
-# 安装依赖（推荐：使用 Bun 获得更快的安装速度）
-bun install
-# 或
-npm install
+# 安装前端依赖
+npm install --prefix web
+
+# 编译 Move 合约（需安装 Sui CLI）
+npm run contract:build
 
 # 启动开发服务器
-bun run dev
-# 或
 npm run dev
 ```
 
 您的 Sui dApp 将在 `http://localhost:3000` 上运行。
+
+### 发布合约
+
+```bash
+cd contracts/counter
+sui client publish --gas-budget 100000000
+```
+
+将返回的 Package ID 写入 `web/.env` 中的 `TESTNET_PACKAGE_ID`（或对应网络变量）。
 
 ## ⚙️ 配置
 
@@ -185,31 +193,24 @@ const result = await handleSponsoredTransaction(params)
 ##  项目结构
 
 ```
-├── app
-│   ├── api/               # API routes (Sui client, sponsored transactions)
-│   ├── layout.tsx         # Root layout with providers
-│   ├── page.tsx           # Home page with asset display
-│   └── providers.tsx      # Global providers with decoder initialization
-├── contracts/             # Contract configuration and queries
-│   ├── config.ts          # Network-specific contract addresses
-│   ├── index.ts           # Network configuration
-│   └── query.ts           # Contract query functions
-├── hooks/                 # Custom React hooks
-│   └── useBetterTx.ts     # Optimized transaction hooks
-├── utils/                 # Utility functions
-│   ├── assetsHelpers.ts   # Asset categorization and balance calculation
-│   ├── sui-query/         # Type-safe query system
-│   │   ├── decoders.ts    # Core decoder system
-│   │   ├── query.ts       # Query functions
-│   │   └── index.ts       # Unified exports
-│   ├── registerDecoders.ts # Global decoder registration
-│   └── index.ts           # Main exports
-├── examples/              # Example implementations
-│   ├── projectDecoders.example.ts
-│   ├── nextjs-initialization.example.tsx
-│   └── typeSafeQueryExamples.ts
-├── types/                 # TypeScript type definitions
-└── public/                # Static assets
+├── contracts/             # Sui Move 智能合约
+│   └── counter/           # 示例计数器模块
+│       ├── Move.toml
+│       ├── sources/
+│       └── tests/
+├── web/                   # Next.js 前端 + API 后端
+│   ├── app/
+│   │   ├── api/           # API Routes（赞助交易、Sui 客户端）
+│   │   ├── layout.tsx
+│   │   ├── page.tsx
+│   │   └── providers.tsx
+│   ├── contracts/         # 链上配置与查询（TypeScript）
+│   ├── hooks/             # 交易 Hook
+│   ├── utils/             # 工具与 sui-query 解码器
+│   ├── examples/
+│   └── types/
+├── package.json           # 根脚本（dev / build / contract:*）
+└── README.md
 ```
 
 ##  技术栈

@@ -1,7 +1,7 @@
 {
   "name": "create-nextjs-sui-dapp-template",
-  "version": "1.2.1",
-  "description": "A generator for Next.js Sui dApp projects",
+  "version": "2.0.0",
+  "description": "A full-stack generator for Next.js + Sui Move dApp projects",
   "main": "bin/generate.js",
   "type": "module",
   "bin": {
